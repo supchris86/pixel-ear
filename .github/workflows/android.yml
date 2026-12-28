@@ -6,6 +6,7 @@ on:
   pull_request:
   push:
     branches: [main]
+    paths-ignore: ['windows/**', '.github/workflows/windows.yml', '*.md']
   workflow_dispatch:
 
 permissions:

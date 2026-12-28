@@ -38,6 +38,10 @@ earbuds already have them set.
 update protocol hasn't been documented), Advanced EQ profile editing, Super Mic / walkie-talkie / call
 transparency switches and the LDAC (high quality audio) switch. Their commands aren't known yet.
 
+## Pixel Ear for Windows
+
+The same app on your PC, in `windows/`: see [windows/README.md](windows/README.md).
+
 ## How it works
 
 The earbuds have a control channel next to the audio: an RFCOMM socket (service

@@ -1,0 +1,16 @@
+{
+  "name": "pixel-ear-windows",
+  "productName": "Pixel Ear",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Pixel Ear for Windows: control Nothing earbuds from your PC",
+  "license": "GPL-3.0-only",
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "start": "tauri dev --no-dev-server",
+    "dist": "tauri build"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2"
+  }
+}
