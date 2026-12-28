@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Pixel Ear</string>
+    <string name="tile_label">Noise control</string>
+    <string name="widget_label">Earbuds battery</string>
+    <string name="widget_description">Battery of your Nothing earbuds and case</string>
+</resources>

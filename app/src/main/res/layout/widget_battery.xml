@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:padding="16dp" android:background="@drawable/widget_bg">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+        <ImageView android:layout_width="20dp" android:layout_height="20dp" android:src="@drawable/ic_noise_on" android:tint="@color/widget_accent" />
+        <TextView android:id="@+id/name" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="8dp" android:text="Earbuds" android:textSize="15sp" android:fontFamily="google-sans-medium" android:textColor="@color/widget_text" />
+        <TextView android:id="@+id/status" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="" android:textSize="12sp" android:textColor="@color/widget_sub" />
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:orientation="horizontal">
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:paddingEnd="8dp">
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Left" android:textSize="12sp" android:textColor="@color/widget_sub" />
+            <TextView android:id="@+id/left" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="–" android:textSize="20sp" android:fontFamily="google-sans-medium" android:textColor="@color/widget_text" />
+            <ProgressBar android:id="@+id/leftBar" style="@android:style/Widget.Material.ProgressBar.Horizontal" android:layout_width="match_parent" android:layout_height="6dp" android:layout_marginTop="4dp" android:max="100" android:progressDrawable="@drawable/widget_bar" />
+        </LinearLayout>
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:paddingEnd="8dp">
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Right" android:textSize="12sp" android:textColor="@color/widget_sub" />
+            <TextView android:id="@+id/right" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="–" android:textSize="20sp" android:fontFamily="google-sans-medium" android:textColor="@color/widget_text" />
+            <ProgressBar android:id="@+id/rightBar" style="@android:style/Widget.Material.ProgressBar.Horizontal" android:layout_width="match_parent" android:layout_height="6dp" android:layout_marginTop="4dp" android:max="100" android:progressDrawable="@drawable/widget_bar" />
+        </LinearLayout>
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:paddingEnd="8dp">
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Case" android:textSize="12sp" android:textColor="@color/widget_sub" />
+            <TextView android:id="@+id/case_" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="–" android:textSize="20sp" android:fontFamily="google-sans-medium" android:textColor="@color/widget_text" />
+            <ProgressBar android:id="@+id/caseBar" style="@android:style/Widget.Material.ProgressBar.Horizontal" android:layout_width="match_parent" android:layout_height="6dp" android:layout_marginTop="4dp" android:max="100" android:progressDrawable="@drawable/widget_bar" />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

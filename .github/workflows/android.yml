@@ -1,0 +1,73 @@
+# Pixel Ear: run the tests and build the Play Store bundle, the release APK and the debug APK on every push.
+# Release files are signed afterwards with the upload key, outside CI.
+name: Android CI with Gradle
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: set up JDK 25
+        uses: actions/setup-java@v6
+        with:
+          distribution: 'temurin'
+          java-version: '25'
+      - name: Restore Cache
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle*') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-
+      - name: Validate Gradle Wrapper
+        uses: gradle/actions/wrapper-validation@v6
+      - name: Install Android 17 (API 37.2)
+        run: |
+          SDKM=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -1)
+          yes | "$SDKM" --licenses > /dev/null || true
+          "$SDKM" "platforms;android-37.2" "build-tools;37.0.0" > /dev/null
+      - name: Tests
+        # The earbuds protocol: framing, CRC, parsing and every command against captured packets.
+        run: ./gradlew :app:testDebugUnitTest
+      - name: Screenshots
+        continue-on-error: true
+        run: |
+          ./gradlew :app:testDebugUnitTest --tests "com.williamsfyi.pixelear.ScreensTest" -Dpixelear.screens=true --rerun-tasks
+          cd app/build/screens && zip -q ../../../screens.zip *.png
+      - name: Build
+        run: ./gradlew :app:assembleDebug :app:assembleRelease :app:bundleRelease
+      - name: Attach the build to a draft release (no artifact storage needed)
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=$(grep -oE 'versionName *=? *"[^"]+"' app/build.gradle.kts | head -1 | grep -oE '"[^"]+"' | tr -d '"')
+          T="build-v$V"
+          mkdir -p dist
+          cp app/build/outputs/apk/release/*.apk dist/app-release-unsigned.apk
+          cp app/build/outputs/bundle/release/*.aab dist/app-release.aab
+          cp app/build/outputs/apk/debug/*.apk dist/app-debug.apk
+          [ -f screens.zip ] && cp screens.zip dist/screens.zip || true
+          gh release view "$T" >/dev/null 2>&1 || gh release create "$T" --draft --title "Build $V" --notes "Unsigned CI build of $V (signed outside CI)." --target "$GITHUB_SHA"
+          gh release upload "$T" dist/* --clobber
+      - name: Upload
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: pixel-ear
+          path: |
+            app/build/outputs/apk/debug/*.apk
+            app/build/outputs/apk/release/*.apk
+            app/build/outputs/bundle/release/*.aab
