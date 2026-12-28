@@ -5,6 +5,7 @@
 
 import { nx } from './platform/nx.js';
 import { icon } from './ui-icons.js';
+import { morph } from './morph.js';
 
 const app = document.getElementById('app');
 const sheet = document.getElementById('sheet');
@@ -271,7 +272,7 @@ function renderSheet() {
     }).join('')}
     ${cyc ? `<div class="label-l" style="margin-top:12px">Cycle through (pick two or three)</div>
       <div class="chips" style="margin-top:8px">${[['anc', 'Noise cancellation'], ['transparency', 'Transparency'], ['off', 'Off']].map(([k, l]) => chip(cyc[k], l, 'cycle', k)).join('')}</div>` : ''}`;
-  if (sheet.innerHTML !== html) sheet.innerHTML = html;
+  morph(sheet, html);
   sheet.hidden = false; scrim.hidden = false;
 }
 
@@ -362,13 +363,10 @@ function draw(entering) {
   let html = PAGES[page]();
   if (entering) html = html.replace('class="page', `class="page enter${back ? ' back' : ''}`);
   if (html !== drawn) {
-    const top = app.scrollTop;
-    const focused = document.activeElement?.dataset?.act;
-    app.innerHTML = html;
+    // A new page is drawn fresh (with its slide-in); updates on the same page are patched in place, so switches,
+    // buttons and rings animate instead of being redrawn.
+    if (entering) { app.innerHTML = html; app.scrollTop = 0; } else morph(app, html);
     drawn = html;
-    app.scrollTop = entering ? 0 : top;
-    // Keep keyboard focus on the same control after a redraw.
-    if (focused && !entering) app.querySelector(`[data-act="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
   }
   back = false;
   renderSheet();
