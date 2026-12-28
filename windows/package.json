@@ -1,7 +1,7 @@
 {
   "name": "pixel-ear-windows",
   "productName": "Pixel Ear",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "Pixel Ear for Windows: control Nothing earbuds from your PC",
   "license": "GPL-3.0-only",

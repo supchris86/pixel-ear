@@ -1,6 +1,6 @@
 [package]
 name = "pixel-ear"
-version = "0.1.0"
+version = "0.1.1"
 description = "Pixel Ear for Windows: a companion app for Nothing earbuds"
 authors = ["supchris86", "Yash Raut (Nothing X for Mac and Windows)"]
 license = "GPL-3.0-only"

@@ -264,13 +264,14 @@ function renderSheet() {
   if (!slot) { editing = null; return renderSheet(); }
   const code = S.gestures[editing.side]?.[slot.key];
   const cyc = g.noiseCycles[code];
-  sheet.innerHTML = `<div class="handle"></div><h2>${esc(slot.label)}</h2>
+  const html = `<div class="handle"></div><h2>${esc(slot.label)}</h2>
     ${slot.actions.map((a) => {
       const on = a.value === 'noise' ? !!cyc : a.value === code;
       return `<div class="radio ${on ? 'on' : ''}" role="radio" aria-checked="${on}" tabindex="0" data-act="pick" data-v="${esc(a.value)}"><span class="dot"></span>${esc(a.label)}</div>`;
     }).join('')}
     ${cyc ? `<div class="label-l" style="margin-top:12px">Cycle through (pick two or three)</div>
       <div class="chips" style="margin-top:8px">${[['anc', 'Noise cancellation'], ['transparency', 'Transparency'], ['off', 'Off']].map(([k, l]) => chip(cyc[k], l, 'cycle', k)).join('')}</div>` : ''}`;
+  if (sheet.innerHTML !== html) sheet.innerHTML = html;
   sheet.hidden = false; scrim.hidden = false;
 }
 
@@ -345,13 +346,30 @@ function about() {
 
 const PAGES = { home, sound, controls, find, fit, connection, about };
 
+// The earbuds send a burst of updates when they connect (battery, noise, EQ, controls…). Redraw at most once a
+// frame, and only when something on screen actually changed, so the page doesn't flicker.
+let frame = 0;
+let drawn = '';
 function render() {
+  if (frame) return;
+  frame = requestAnimationFrame(() => { frame = 0; draw(false); });
+}
+
+function draw(entering) {
   if (dragging) return;
   if (page !== 'home' && !S.connected && page !== 'about') page = 'home';
   if (page === 'controls' && !caps().gestures) page = 'home';
-  const top = app.scrollTop;
-  app.innerHTML = PAGES[page]();
-  app.scrollTop = top;
+  let html = PAGES[page]();
+  if (entering) html = html.replace('class="page', `class="page enter${back ? ' back' : ''}`);
+  if (html !== drawn) {
+    const top = app.scrollTop;
+    const focused = document.activeElement?.dataset?.act;
+    app.innerHTML = html;
+    drawn = html;
+    app.scrollTop = entering ? 0 : top;
+    // Keep keyboard focus on the same control after a redraw.
+    if (focused && !entering) app.querySelector(`[data-act="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
+  }
   back = false;
   renderSheet();
 }
@@ -361,10 +379,7 @@ function go(p) {
   page = p;
   editing = null;
   customDraft = null;
-  app.innerHTML = PAGES[page]();
-  app.scrollTop = 0;
-  back = false;
-  renderSheet();
+  draw(true);
 }
 
 function scheduleCustom() {
@@ -387,7 +402,7 @@ document.addEventListener('click', (e) => {
     case 'anc': return device.setAncStrength(v);
     case 'qs': return device.setQuickToggle(arg, !S.quick[arg]);
     case 'eq': return device.setEqPreset(Number(v));
-    case 'eq-reset': customDraft = { bass: 0, mid: 0, treble: 0 }; device.setCustomEq(customDraft); return render();
+    case 'eq-reset': customDraft = { bass: 0, mid: 0, treble: 0 }; device.setCustomEq(customDraft); drawn = ''; return render();
     case 'bass': return device.setBass({ enabled: !S.bass?.enabled });
     case 'spatial': return device.setSpatialAudio(v);
     case 'spatial-toggle': {
@@ -452,6 +467,7 @@ document.addEventListener('change', (e) => {
   if (!el.dataset.slide) return;
   dragging = false;
   if (el.dataset.slide === 'bass-level') device.setBass({ level: Number(el.value) });
+  drawn = '';
   render();
 });
 
@@ -466,7 +482,7 @@ device.on('change', (state) => { S = state; if (!S.connected) customDraft = null
   const start = new URLSearchParams(location.search).get('page');
   if (start && PAGES[start]) page = start;
   S = device.getState();
-  render();
+  draw(false);
   // Screenshots: ?sheet=<gesture slot> opens that gesture's sheet.
   const sh = new URLSearchParams(location.search).get('sheet');
   if (sh && nx.demo) { openGestureSheet(sh); }
