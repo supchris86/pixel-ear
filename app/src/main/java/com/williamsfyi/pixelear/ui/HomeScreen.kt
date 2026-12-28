@@ -56,7 +56,7 @@ import com.williamsfyi.pixelear.protocol.Link
 import com.williamsfyi.pixelear.protocol.NoiseMode
 
 /** The three noise control choices on the home screen; noise cancellation then has its levels. */
-private enum class Noise(val label: String) { OFF("Off"), TRANSPARENCY("Transparency"), ANC("Noise cancelling") }
+private enum class Noise(val label: String) { OFF("Off"), TRANSPARENCY("Transparency"), ANC("Cancel noise") }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable

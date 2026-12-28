@@ -109,6 +109,7 @@ fun <T> Choice(options: List<T>, selected: T?, label: (T) -> String, icon: ((T) 
             ToggleButton(
                 checked = o == selected, onCheckedChange = { onSelect(o) }, enabled = enabled,
                 modifier = Modifier.weight(1f).semantics { role = Role.RadioButton },
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 8.dp),
                 shapes = when (i) {
                     0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
                     options.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
@@ -117,7 +118,7 @@ fun <T> Choice(options: List<T>, selected: T?, label: (T) -> String, icon: ((T) 
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(vertical = 6.dp)) {
                     icon?.let { Icon(it(o), null, Modifier.size(22.dp)) }
-                    Text(label(o), style = MaterialTheme.typography.labelLarge, maxLines = 1, textAlign = TextAlign.Center)
+                    Text(label(o), style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false, textAlign = TextAlign.Center)
                 }
             }
         }
