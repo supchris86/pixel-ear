@@ -31,7 +31,7 @@ object Saved {
         fun b(k: String) = p.getInt(k, -1).takeIf { it >= 0 }?.let { Battery(it, p.getBoolean(k + "Charging", false)) }
         val name = p.getString("name", null)
         return EarState(deviceName = name, address = address, model = EarModel.find(p.getString("model", null), name),
-            left = b("left"), right = b("right"), case = b("case"), noise = NoiseMode.of(p.getInt("noise", -1)))
+            left = b("left"), right = b("right"), case = b("case"), caseStale = true, noise = NoiseMode.of(p.getInt("noise", -1)))
     }
 
     fun savedAt(c: Context) = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong("at", 0)

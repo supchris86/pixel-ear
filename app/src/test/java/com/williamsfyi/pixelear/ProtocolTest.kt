@@ -59,7 +59,7 @@ class ProtocolTest {
         assertEquals(Battery(85, false), s.left); assertEquals(Battery(82, false), s.right); assertEquals(Battery(64, true), s.case)
         // The case closed: only the buds are listed.
         s = EarParser.apply(s, Frame(EarProtocol.BATTERY_NTFY, bytes(0x02, 0x02, 0x54, 0x03, 0x52)))
-        assertNull(s.case); assertEquals(84, s.left?.level)
+        assertEquals(64, s.case?.level); assertTrue(s.caseStale); assertEquals(84, s.left?.level)
         s = EarParser.apply(s, Frame(EarProtocol.ANC_NTFY, bytes(0x01, 0x04, 0x00)))
         assertEquals(NoiseMode.ADAPTIVE, s.noise)
         s = EarParser.apply(s, Frame(EarProtocol.EQ_RET, bytes(0x03)))

@@ -107,7 +107,8 @@ object Ear {
                 if (ok) {
                     link = l
                     val known = _state.value.takeIf { it.address == device.address }
-                    _state.value = (known ?: EarState()).copy(link = Link.CONNECTED, deviceName = device.name, address = device.address,
+                    val lastCase = (known ?: Saved.load(app)?.takeIf { it.address == device.address })?.case
+                    _state.value = (known ?: EarState()).copy(case = lastCase, caseStale = lastCase != null, link = Link.CONNECTED, deviceName = device.name, address = device.address,
                         modelId = null, model = EarModel.find(null, device.name) ?: known?.model, error = null)
                     EarRequests.hello.forEach(l::send)
                     // Earbuds that don't say their model: go by name.

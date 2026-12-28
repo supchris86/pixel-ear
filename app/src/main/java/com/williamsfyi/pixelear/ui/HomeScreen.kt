@@ -107,7 +107,7 @@ private fun Hero(s: EarState, requestPermission: () -> Unit) {
                 Link.CONNECTED, Link.CONNECTING, Link.DISCONNECTED -> if (s.left != null || s.right != null || s.case != null || s.connected) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                         BatteryRing("Left", s.left); BatteryRing("Right", s.right)
-                        if (s.model?.caseBattery != false) BatteryRing("Case", s.case)
+                        if (s.model?.caseBattery != false) BatteryRing("Case", s.case, stale = s.caseStale || !s.connected || s.case == null, staleLabel = if (s.case == null) "Open the case to see it" else "Last seen · open the case")
                     }
                 }
                 else -> Unit

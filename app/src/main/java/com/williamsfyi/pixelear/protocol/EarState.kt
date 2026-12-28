@@ -30,6 +30,8 @@ data class EarState(
     val left: Battery? = null,
     val right: Battery? = null,
     val case: Battery? = null,
+    /** The case only reports while it's open or a bud is in it; otherwise [case] is the last level it gave. */
+    val caseStale: Boolean = false,
     val noise: NoiseMode? = null,
     val personalAnc: Boolean? = null,
     val eq: EqPreset? = null,
@@ -93,7 +95,7 @@ object EarParser {
             out = when (part) {
                 EarProtocol.PART_LEFT, EarProtocol.PART_SINGLE -> out.copy(left = b)
                 EarProtocol.PART_RIGHT -> out.copy(right = b)
-                EarProtocol.PART_CASE -> out.copy(case = b)
+                EarProtocol.PART_CASE -> out.copy(case = b, caseStale = false)
                 else -> out
             }
         }
@@ -103,7 +105,8 @@ object EarParser {
             if (EarProtocol.PART_LEFT !in listed) out = out.copy(left = null)
             if (EarProtocol.PART_RIGHT !in listed) out = out.copy(right = null)
         }
-        if (EarProtocol.PART_CASE !in listed) out = out.copy(case = null)
+        // The closed case stops reporting: keep its last level, marked as such.
+        if (EarProtocol.PART_CASE !in listed && out.case != null) out = out.copy(caseStale = true)
         return out
     }
 

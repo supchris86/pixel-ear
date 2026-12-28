@@ -79,24 +79,25 @@ fun SwitchRow(icon: ImageVector?, title: String, subtitle: String?, checked: Boo
 /** A wavy ring (Material 3 Expressive) with the level inside and a bolt when charging. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun BatteryRing(label: String, battery: Battery?, modifier: Modifier = Modifier) {
-    val desc = battery?.let { "$label ${it.level}%" + if (it.charging) ", charging" else "" } ?: "$label not connected"
+fun BatteryRing(label: String, battery: Battery?, modifier: Modifier = Modifier, stale: Boolean = false, staleLabel: String = "last seen") {
+    val desc = battery?.let { "$label ${it.level}%" + (if (it.charging && !stale) ", charging" else "") + (if (stale) ", $staleLabel" else "") } ?: "$label not connected"
     Column(modifier.semantics { contentDescription = desc }, horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.size(84.dp), contentAlignment = Alignment.Center) {
             val low = (battery?.level ?: 100) <= 15
             CircularWavyProgressIndicator(
                 progress = { (battery?.level ?: 0) / 100f }, modifier = Modifier.size(84.dp),
-                color = if (low) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                color = (if (low) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary).copy(alpha = if (stale) 0.45f else 1f),
                 trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
             )
             androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
-                if (battery?.charging == true) Icon(Icons.Rounded.Bolt, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
+                if (battery?.charging == true && !stale) Icon(Icons.Rounded.Bolt, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
                 Text(battery?.let { "${it.level}" } ?: "–", style = MaterialTheme.typography.titleLarge)
                 if (battery != null) Text("%", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         Spacer(Modifier.size(8.dp))
         Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+        if (stale && staleLabel.isNotEmpty()) Text(staleLabel, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
