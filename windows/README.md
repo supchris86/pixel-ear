@@ -3,7 +3,7 @@
 Pixel Ear on your PC: the same screens as the Android app (Material 3 Expressive, Google Sans Flex, wavy battery
 rings, connected buttons, colours from your Windows accent colour), plus a tray icon with the battery in its tooltip
 and noise control in its menu. Built and tuned for **Nothing Ear (3)** and **Ear (3a)**; other Nothing and CMF earbuds
-work with what they support.
+work with what they support (tested with an Ear (a)).
 
 ![Screens](docs/screens-1.png)
 ![Screens](docs/screens-2.png)
