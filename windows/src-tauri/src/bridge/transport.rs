@@ -21,4 +21,8 @@ pub trait Transport: Send + Sync {
     fn write(&self, bytes: &[u8]);
     /// Closes the channel cleanly and stops reconnecting.
     fn stop(&self);
+    /// Look for the earbuds right away instead of at the next scheduled try (the window was opened).
+    fn wake(&self) {}
+    /// The computer woke from sleep: drop the old channel, which is dead even if no error came yet, and reconnect.
+    fn resumed(&self) {}
 }

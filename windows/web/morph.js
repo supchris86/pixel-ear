@@ -22,6 +22,12 @@ function patchChildren(from, to) {
     }
     patchAttributes(have, want);
     patchChildren(have, want);
+    // A list's shown choice follows its selected option (it doesn't when only the attribute changes).
+    if (have.tagName === 'SELECT') {
+      const chosen = want.querySelector('option[selected]');
+      const value = chosen ? (chosen.getAttribute('value') ?? chosen.textContent) : (want.querySelector('option')?.getAttribute('value') ?? '');
+      if (have.value !== value) have.value = value;
+    }
   }
   for (let i = a.length - 1; i >= b.length; i--) from.removeChild(a[i]);
 }

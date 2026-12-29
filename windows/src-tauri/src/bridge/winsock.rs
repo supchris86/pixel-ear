@@ -8,7 +8,8 @@
 //   3. relay bytes until the channel closes, then look again.
 //
 // A device that doesn't open the service is retried less and less often, so
-// someone's other headphones aren't probed every few seconds.
+// someone's other headphones aren't probed every few seconds. Opening the
+// window, or the PC waking from sleep, skips the wait and tries at once.
 
 use std::{
     collections::HashMap,
@@ -41,7 +42,11 @@ use super::transport::{Events, Transport};
 
 /// Nothing / CMF control service (the same id the macOS helper uses).
 const SERVICE_ID: GUID = GUID::from_u128(0xAEAC4A03_DFF5_498F_843A_34487CF133EB);
-const SCAN_INTERVAL: Duration = Duration::from_secs(3);
+/// How often Windows' list of connected devices is read (cheap: no radio scan),
+/// so earbuds connect about a second after Windows connects them.
+const SCAN_INTERVAL: Duration = Duration::from_secs(1);
+/// First wait before trying a device that refused again; doubles from here.
+const RETRY_BASE: Duration = Duration::from_secs(3);
 /// Longest wait between attempts on a device that keeps refusing. A device
 /// named like Nothing / CMF earbuds is probably just busy (the phone app holds
 /// the channel), so it is retried often; anything else is probably some other
@@ -63,6 +68,8 @@ struct Shared {
     /// Held while sending, and while freeing the socket, so a send never
     /// touches a handle that was already closed.
     sending: Mutex<()>,
+    /// Set by `wake`/`resumed`: forget the waits and look again now.
+    wake: AtomicBool,
 }
 
 pub struct WinsockTransport {
@@ -87,6 +94,7 @@ pub fn start(events: Arc<dyn Events>) -> WinsockTransport {
         socket: AtomicUsize::new(NO_SOCKET),
         stopping: AtomicBool::new(false),
         sending: Mutex::new(()),
+        wake: AtomicBool::new(false),
     });
     let (outbox, frames) = sync_channel(OUTBOX_SIZE);
 
@@ -112,6 +120,15 @@ impl Transport for WinsockTransport {
     fn stop(&self) {
         self.shared.stopping.store(true, Ordering::SeqCst);
         close(&self.shared); // also unblocks the read loop
+    }
+
+    fn wake(&self) {
+        self.shared.wake.store(true, Ordering::SeqCst);
+    }
+
+    fn resumed(&self) {
+        self.shared.wake.store(true, Ordering::SeqCst);
+        close(&self.shared); // a channel from before sleep is dead; the loop reconnects
     }
 }
 
@@ -159,6 +176,9 @@ fn run(shared: &Shared, events: &dyn Events) {
     let mut reported_none = false;
 
     while !shared.stopping.load(Ordering::SeqCst) {
+        if shared.wake.swap(false, Ordering::SeqCst) {
+            retries.clear();
+        }
         let candidates = connected_audio_devices();
         if candidates.is_empty() {
             if !reported_none {
@@ -194,9 +214,9 @@ fn run(shared: &Shared, events: &dyn Events) {
             events.disconnected();
         }
 
-        // Wait before looking again, but wake up quickly for `stop`.
+        // Wait before looking again, but wake up quickly for `stop` and `wake`.
         let mut waited = Duration::ZERO;
-        while waited < SCAN_INTERVAL && !shared.stopping.load(Ordering::SeqCst) {
+        while waited < SCAN_INTERVAL && !shared.stopping.load(Ordering::SeqCst) && !shared.wake.load(Ordering::SeqCst) {
             thread::sleep(Duration::from_millis(100));
             waited += Duration::from_millis(100);
         }
@@ -256,10 +276,10 @@ fn connect_to_earbuds(
     None
 }
 
-/// Doubles from the scan interval up to a cap that depends on the device.
+/// Doubles from RETRY_BASE up to a cap that depends on the device.
 fn retry_delay(name: &str, failures: u32) -> Duration {
     let cap = if looks_like_earbuds(name) { RETRY_CAP_EARBUDS } else { RETRY_CAP_OTHER };
-    let doubled = SCAN_INTERVAL.saturating_mul(1u32 << failures.saturating_sub(1).min(16));
+    let doubled = RETRY_BASE.saturating_mul(1u32 << failures.saturating_sub(1).min(16));
     doubled.min(cap)
 }
 

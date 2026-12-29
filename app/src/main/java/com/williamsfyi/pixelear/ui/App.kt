@@ -66,6 +66,8 @@ fun PixelEarApp(start: Page = Page.HOME, requestPermission: () -> Unit) {
             Page.ABOUT -> AboutScreen(state) { page = Page.HOME }
         }
     }
+    // A shared EQ (scanned code or tapped link): offer to add it, then show it in Sound.
+    SharedEqPrompt(state) { if (state.model?.customEq == true) page = Page.SOUND }
 }
 
 /** A detail page: large title that collapses, Back, and a list. */

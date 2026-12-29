@@ -13,8 +13,8 @@ android {
         applicationId = "com.williamsfyi.pixelear"
         minSdk = 31
         targetSdk = 37
-        versionCode = 3
-        versionName = "0.1.2"
+        versionCode = 4
+        versionName = "0.2.0"
     }
 
     buildTypes {
@@ -42,6 +42,8 @@ dependencies {
     implementation(libs.lifecycle.compose)
     implementation(libs.core.ktx)
     implementation(libs.coroutines.android)
+    implementation(libs.zxing.core)      // My EQ: QR codes for sharing a custom EQ
+    implementation(libs.code.scanner)    // My EQ: scanning one (Google's scanner; no camera permission needed)
 
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)

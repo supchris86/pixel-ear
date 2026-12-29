@@ -33,8 +33,9 @@ class DemoDevice extends Emitter {
   setNoiseMode(mode) { this.#set({ noiseMode: mode, ancStrength: mode === 'anc' ? (this.state.ancStrength ?? 'adaptive') : null }); }
   setAncStrength(s) { this.#set({ noiseMode: 'anc', ancStrength: s }); }
   setBass(c) { this.#set({ bass: { ...this.state.bass, ...c } }); }
-  setEqPreset(id) { this.#set({ eq: { ...this.state.eq, preset: id } }); }
-  setCustomEq(b) { this.#set({ eq: { ...this.state.eq, custom: b, preset: this.state.capabilities.eq.customId } }); }
+  setEqPreset(id) { this.#set({ eq: { ...this.state.eq, preset: id, savedId: null } }); }
+  setCustomEq(b) { this.#set({ eq: { ...this.state.eq, custom: b, preset: this.state.capabilities.eq.customId, savedId: null } }); }
+  applySavedEq(id, gains) { this.#set({ eq: { ...this.state.eq, custom: { ...gains }, preset: this.state.capabilities.eq.customId, savedId: id } }); return true; }
   setQuickToggle(n, on) { this.#set({ quick: { ...this.state.quick, [n]: on } }); }
   setSpatialAudio(m) { this.#set({ quick: { ...this.state.quick, spatial: m } }); }
   ring(side, on) { this.#set({ quick: { ...this.state.quick, ringing: on ? side : null } }); }

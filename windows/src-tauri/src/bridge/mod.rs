@@ -76,6 +76,20 @@ impl Bridge {
         }
     }
 
+    /// Looks for the earbuds right away (see Transport::wake).
+    pub fn wake(&self) {
+        if let Some(transport) = &self.transport {
+            transport.wake();
+        }
+    }
+
+    /// The computer woke from sleep (see Transport::resumed).
+    pub fn resumed(&self) {
+        if let Some(transport) = &self.transport {
+            transport.resumed();
+        }
+    }
+
     /// Closes the Bluetooth channel cleanly. Dropping it without this leaves
     /// the channel open on the earbuds, which blocks the next connection.
     pub fn stop(&self) {

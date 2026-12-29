@@ -6,11 +6,15 @@
 import { nx } from './platform/nx.js';
 import { icon } from './ui-icons.js';
 import { morph } from './morph.js';
+import { qrcode } from './core/qrcode.js';
+import { eqLink, parseEqLink, NAME_MAX } from './core/eq-share.js';
+import { SHORTCUTS, shortcutLabel, PROFILE_FIELDS } from './core/pc-features.js';
 
 const app = document.getElementById('app');
 const sheet = document.getElementById('sheet');
 const scrim = document.getElementById('sheet-scrim');
 const device = nx.device;
+const pc = nx.pc;
 
 let S = device.getState();
 let page = 'home';
@@ -22,6 +26,9 @@ let controlsSide = 'left';
 let lastCase = null; // the case's last level (it only reports while open)
 let customDraft = null;
 let customTimer = null;
+let dialog = null; // the sheet when it isn't a gesture: { kind: 'save' | 'import' | 'share' | 'rename', id?, error? }
+let profileDraft = null; // the app profile being edited
+let profileError = null;
 
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const caps = () => S.capabilities;
@@ -126,8 +133,8 @@ const choice = (opts, sel, act, { icons = null, compact = false, disabled = fals
   `<button role="radio" aria-checked="${v === sel}" data-act="${act}" data-v="${esc(v)}" ${disabled ? 'disabled' : ''}>${icons ? icon(icons[v], 22) : ''}<span>${esc(l)}</span></button>`).join('')}</div>`;
 const chip = (on, label, act, v, disabled = false) => `<button class="chip" aria-pressed="${on ? 'true' : 'false'}" data-act="${act}" data-v="${esc(v)}" ${disabled ? 'disabled' : ''}>${esc(label)}</button>`;
 
-function topbar(title) {
-  return `<header class="topbar"><button class="icon-btn" data-act="home" aria-label="Back">${icon('back')}</button><h1 class="title-large">${esc(title)}</h1></header>`;
+function topbar(title, backTo = 'home') {
+  return `<header class="topbar"><button class="icon-btn" data-act="${backTo === 'home' ? 'home' : `go:${backTo}`}" aria-label="Back">${icon('back')}</button><h1 class="title-large">${esc(title)}</h1></header>`;
 }
 
 const shortName = (n) => (n || '').replace(/^Nothing /, '').replace(/^CMF /, '') || 'Pixel Ear';
@@ -150,7 +157,7 @@ function home() {
       <button class="btn tonal" data-act="bt-settings">${icon('bluetooth', 18)}Bluetooth settings</button>`}
   </section>`;
   if (!S.connected) {
-    return `<div class="page ${back ? 'back' : ''}">${hero}<div class="group">${row({ ic: 'info', t: 'About Pixel Ear', s: 'Version, credits', act: 'go:about' })}</div></div>`;
+    return `<div class="page ${back ? 'back' : ''}">${hero}<div class="group">${pcRow()}${row({ ic: 'info', t: 'About Pixel Ear', s: 'Version, credits', act: 'go:about' })}</div></div>`;
   }
   const c = caps();
   const mode = S.noiseMode;
@@ -173,6 +180,7 @@ function home() {
       ${c.ring ? row({ ic: 'campaign', t: 'Find my earbuds', s: 'Play a sound from either earbud', act: 'go:find' }) : ''}
       ${c.fitSeconds ? row({ ic: 'fit', t: 'Ear tip fit test', s: "Check you're wearing the right size", act: 'go:fit' }) : ''}
       ${row({ ic: 'bluetooth', t: 'Connection', s: conn, act: 'go:connection' })}
+      ${pcRow()}
       ${row({ ic: 'info', t: 'About these earbuds', s: S.quick.firmware ? `Firmware ${S.quick.firmware}` : '', act: 'go:about' })}
     </div></div>`;
 }
@@ -220,6 +228,7 @@ function sound() {
       ${eqCurve(custom)}
       ${slider('Bass', custom.bass, -6, 6, 'eq:bass')}${slider('Mid', custom.mid, -6, 6, 'eq:mid')}${slider('Treble', custom.treble, -6, 6, 'eq:treble')}
     </section>` : ''}
+    ${c.eq.customId !== null ? myEq() : ''}
     ${c.bassSteps || spatial.length ? `<div class="group">
       ${c.bassSteps ? switchRow('speaker', 'Ultra Bass', 'Deeper, fuller bass', !!S.bass?.enabled, 'bass') : ''}
       ${c.bassSteps && S.bass?.enabled ? `<div class="row" style="flex-direction:column;align-items:stretch;gap:0">
@@ -259,6 +268,17 @@ function openGestureSheet(key) {
 }
 
 function renderSheet() {
+  if (dialog && !editing) {
+    const html = dialogHtml();
+    if (!html) { dialog = null; return renderSheet(); }
+    const first = sheet.hidden || sheet.dataset.kind !== dialog.kind;
+    morph(sheet, html);
+    sheet.dataset.kind = dialog.kind;
+    sheet.hidden = false; scrim.hidden = false;
+    if (first) sheet.querySelector('input')?.focus();
+    return;
+  }
+  delete sheet.dataset.kind;
   if (!editing) { sheet.hidden = true; scrim.hidden = true; return; }
   const g = caps().gestures;
   const slot = g.slots.find((s) => s.key === editing.key);
@@ -338,14 +358,189 @@ function about() {
       ${row({ ic: 'info', t: 'Version', s: info.appVersion })}
       ${row({ ic: 'open', t: 'Source code', s: 'github.com/supchris86/pixel-ear (GPL-3.0)', act: 'url:https://github.com/supchris86/pixel-ear' })}
       ${row({ ic: 'open', t: 'Built on Nothing X for Mac and Windows', s: 'by Yash Raut (MIT): its Bluetooth and earbud code', act: 'url:https://github.com/yashraut362/nothing-x-mac' })}
+      ${row({ ic: 'open', t: 'Ideas from Nothing X for Windows', s: 'by Raatul (MIT): shortcuts, app profiles, stereo lock', act: 'url:https://github.com/itsraatul/nothing-x-windows' })}
     </div>
     <p class="note">Pixel Ear is an independent app. It isn't made by or affiliated with Nothing Technology or Google. The earbuds' protocol was worked out by the community: radiance-project (ear-web), DaanHessen (earctl), maniacx (BudsLink) and Yash Raut (Nothing X for Mac and Windows).</p></div>`;
 }
 
 // ---------------------------------------------------------------------------------------------------------------
+// My EQ: saved custom EQs, shared as a link or QR code
+
+function myEq() {
+  const lib = pc.library;
+  const playing = S.eq.savedId;
+  const sel = lib.find((p) => p.id === playing);
+  return `<section class="card">
+    <div class="title-m">My EQ</div>
+    <div class="body-s muted">${lib.length ? 'Your saved custom EQs. Share one with a link or a QR code.' : 'Save your custom EQ to come back to it, or add one someone shared with you.'}</div>
+    ${lib.length ? `<div class="chips">${lib.map((p) => chip(playing === p.id, p.name, 'eq-saved', p.id, !S.connected)).join('')}</div>` : ''}
+    <div class="actions">
+      <button class="btn tonal" data-act="eq-save" ${S.connected ? '' : 'disabled'}>${icon('add', 18)}Save current</button>
+      <button class="btn text" data-act="eq-import">${icon('link', 18)}Add from a link</button>
+    </div>
+    ${sel ? `<div class="actions"><span class="body-s muted" style="flex:1">${esc(sel.name)} · ${['bass', 'mid', 'treble'].map((b) => `${b[0].toUpperCase()}${b.slice(1)} ${sel.gains[b] > 0 ? '+' : ''}${sel.gains[b]}`).join(', ')}</span>
+      <button class="icon-btn" data-act="eq-share" data-v="${esc(sel.id)}" aria-label="Share">${icon('share', 20)}</button>
+      <button class="icon-btn" data-act="eq-rename" data-v="${esc(sel.id)}" aria-label="Rename">${icon('edit', 20)}</button>
+      <button class="icon-btn" data-act="eq-delete" data-v="${esc(sel.id)}" aria-label="Delete">${icon('delete', 20)}</button></div>` : ''}
+  </section>`;
+}
+
+function qrSvg(text) {
+  const qr = qrcode(0, 'M');
+  qr.addData(text);
+  qr.make();
+  const n = qr.getModuleCount(), q = 2;
+  let d = '';
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (qr.isDark(y, x)) d += `M${x + q} ${y + q}h1v1h-1z`;
+  return `<svg class="qr" viewBox="0 0 ${n + 2 * q} ${n + 2 * q}" width="220" height="220" shape-rendering="crispEdges" role="img" aria-label="QR code">
+    <rect width="100%" height="100%" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
+}
+
+function dialogHtml() {
+  const d = dialog;
+  const err = d.error ? `<p class="field-error">${esc(d.error)}</p>` : '';
+  if (d.kind === 'save' || d.kind === 'rename') {
+    const p = d.kind === 'rename' ? pc.library.find((x) => x.id === d.id) : null;
+    return `<div class="handle"></div><h2>${d.kind === 'save' ? 'Save this EQ' : 'Rename'}</h2>
+      <input class="field" id="dlg-name" maxlength="${NAME_MAX}" placeholder="Name, like Night drive" value="${esc(d.value ?? p?.name ?? '')}" autocomplete="off">
+      ${err}<div class="actions end"><button class="btn text" data-act="dlg-close">Cancel</button><button class="btn filled" data-act="dlg-ok">Save</button></div>`;
+  }
+  if (d.kind === 'import') {
+    return `<div class="handle"></div><h2>Add a shared EQ</h2>
+      <p class="body-m muted">Paste a Pixel Ear EQ link (it starts with pixelear://eq). On Android, Pixel Ear shares these from Sound → My EQ.</p>
+      <input class="field" id="dlg-link" placeholder="pixelear://eq?…" value="${esc(d.value ?? '')}" autocomplete="off">
+      ${err}<div class="actions end"><button class="btn text" data-act="dlg-paste">${icon('paste', 18)}Paste</button><button class="btn text" data-act="dlg-close">Cancel</button><button class="btn filled" data-act="dlg-ok">Add</button></div>`;
+  }
+  if (d.kind === 'share') {
+    const p = pc.library.find((x) => x.id === d.id);
+    if (!p) return '';
+    const link = eqLink(p);
+    return `<div class="handle"></div><h2>Share ${esc(p.name)}</h2>
+      <p class="body-m muted">Scan this with your phone's camera or in Pixel Ear on Android, or send the link to someone with Pixel Ear.</p>
+      <div class="center" style="padding:8px 0 4px">${qrSvg(link)}</div>
+      <div class="link-box">${esc(link)}</div>
+      ${d.copied ? '<p class="body-s muted" style="text-align:center">Link copied</p>' : ''}
+      <div class="actions end"><button class="btn text" data-act="dlg-close">Done</button><button class="btn filled" data-act="dlg-copy" data-v="${esc(link)}">${icon('link', 18)}Copy link</button></div>`;
+  }
+  return '';
+}
+
+function dialogOk() {
+  const d = dialog;
+  try {
+    if (d.kind === 'save') {
+      const name = document.getElementById('dlg-name').value;
+      const gains = customDraft ?? S.eq.custom ?? { bass: 0, mid: 0, treble: 0 };
+      const preset = pc.saveEq(name, gains);
+      device.applySavedEq(preset.id, preset.gains);
+    } else if (d.kind === 'rename') {
+      pc.renameEq(d.id, document.getElementById('dlg-name').value);
+    } else if (d.kind === 'import') {
+      const shared = parseEqLink(document.getElementById('dlg-link').value);
+      if (!shared) throw new Error("That isn't a Pixel Ear EQ link.");
+      const preset = pc.importEq(shared);
+      if (S.connected) device.applySavedEq(preset.id, preset.gains);
+    }
+    dialog = null;
+  } catch (err) {
+    const input = document.getElementById(d.kind === 'import' ? 'dlg-link' : 'dlg-name');
+    dialog = { ...d, value: input?.value ?? '', error: err.message };
+  }
+  renderSheet();
+  render();
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// This PC: keyboard shortcuts, app profiles, stereo lock
+
+function pcRow() {
+  const parts = [pc.settings.shortcuts.enabled ? 'Shortcuts on' : '', pc.rules.length ? `${pc.rules.length} app profile${pc.rules.length === 1 ? '' : 's'}` : '', pc.settings.stereoLock ? 'Stereo lock' : ''].filter(Boolean);
+  return row({ ic: 'laptop', t: 'This PC', s: parts.join(' · ') || 'Keyboard shortcuts, app profiles, stereo sound', act: 'go:pc' });
+}
+
+const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
+const NOISE_NAMES = { off: 'Off', transparency: 'Transparency', anc: 'Cancel noise' };
+
+function eqName(v) {
+  if (v === 'keep' || v === undefined) return null;
+  if (typeof v === 'string' && v.startsWith('saved:')) return pc.library.find((p) => p.id === v.slice(6))?.name ?? 'A saved EQ';
+  return caps().eq.presets.find((p) => p.id === v)?.label ?? 'EQ';
+}
+
+function ruleSummary(r) {
+  const parts = [];
+  if (r.noise !== 'keep') parts.push(NOISE_NAMES[r.noise] ?? r.noise);
+  const e = eqName(r.eq); if (e) parts.push(e);
+  if (r.lowLatency !== 'keep') parts.push(r.lowLatency ? 'Low lag on' : 'Low lag off');
+  if (r.bass !== 'keep') parts.push(r.bass ? 'Ultra Bass on' : 'Ultra Bass off');
+  return parts.join(' · ') || 'Changes nothing yet';
+}
+
+function pcPage() {
+  const sc = pc.settings.shortcuts;
+  const active = pc.activeRule();
+  const statusText = (id) => ({ taken: 'Another app already uses this shortcut. Pick another letter.', off: 'Off' })[pc.shortcutStatus[id]] ?? '';
+  const c = caps();
+  const usable = (id) => !S.connected || id === 'noise' || (id === 'lowLatency' && c.lowLatency) || (id === 'bass' && c.bassSteps);
+  return `<div class="page">${topbar('This PC')}
+    <div class="group-title">Keyboard shortcuts</div>
+    <div class="group">
+      ${row({ ic: 'keyboard', t: 'Keyboard shortcuts', s: 'Work in any app, even with Pixel Ear closed to the tray', trailing: sw(sc.enabled, 'sc-toggle'), chev: false })}
+      ${sc.enabled ? SHORTCUTS.filter((x) => usable(x.id)).map((x) => row({ t: x.label, s: statusText(x.id) || (sc.keys[x.id] ? shortcutLabel(sc.keys[x.id]) : 'No shortcut'),
+        trailing: `<label class="keypick">Ctrl + Alt + <select data-pick="sc:${x.id}" aria-label="${esc(x.label)} key"><option value="">–</option>${LETTERS.map((l) => `<option ${sc.keys[x.id] === l ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`, chev: false })).join('') : ''}
+    </div>
+    <div class="group-title">App profiles</div>
+    <div class="group">
+      ${row({ ic: 'apps', t: 'App profiles', s: active ? `${active.exe} is in front: its profile is on` : 'Change settings by themselves while an app is in front', trailing: sw(pc.settings.profiles.enabled, 'pf-toggle'), chev: false })}
+      ${pc.settings.profiles.enabled ? row({ t: 'Go back afterwards', s: 'Put settings back when you leave the app (unless you changed them yourself)', trailing: sw(pc.settings.profiles.restore, 'pf-restore'), chev: false }) : ''}
+      ${pc.rules.map((r) => row({ ic: 'apps', t: r.exe, s: (active?.id === r.id ? 'On now · ' : '') + ruleSummary(r), act: `pf-edit:${r.id}` })).join('')}
+      ${row({ ic: 'add', t: 'Add an app profile', s: 'For example: low lag for a game, Ultra Bass for Spotify', act: 'pf-new' })}
+    </div>
+    <div class="group-title">Sound on this PC</div>
+    <div class="group">
+      ${row({ ic: 'speaker', t: 'Keep stereo sound', s: S.connected ? (pc.stereoError ?? "Stops Windows switching the earbuds to low-quality headset sound when an app opens the microphone. The earbuds' microphone won't work on this PC while this is on.") : 'Connect your earbuds to change this',
+        trailing: sw(pc.settings.stereoLock, 'stereo', !S.connected), disabled: !S.connected, chev: false })}
+    </div>
+    <p class="note">Shortcuts and app profiles only change the earbuds while they're connected to this PC.</p></div>`;
+}
+
+function profilePage() {
+  const d = profileDraft;
+  if (!d) { page = 'pc'; return pcPage(); }
+  const c = caps();
+  const recent = pc.settings.recentApps.filter((a) => !pc.rules.some((r) => r.exe.toLowerCase() === a.toLowerCase() && r.id !== d.id));
+  const keepOr = (field, opts) => choice([['keep', 'Leave'], ...opts], String(d[field]), `pf-set:${field}`, { compact: true });
+  const eqOpts = [['keep', 'Leave'], ...c.eq.presets.map((p) => [String(p.id), p.label]), ...pc.library.map((p) => [`saved:${p.id}`, p.name])];
+  return `<div class="page">${topbar(d.id ? 'Edit app profile' : 'New app profile', 'pc')}
+    <section class="card"><div class="title-m">App</div>
+      <input class="field" id="pf-exe" placeholder="Program file, like Spotify.exe" value="${esc(d.exe)}" autocomplete="off" spellcheck="false">
+      ${recent.length ? `<div class="body-s muted">Recently in front</div><div class="chips">${recent.map((a) => chip(d.exe.toLowerCase() === a.toLowerCase(), a, 'pf-app', a)).join('')}</div>` : '<div class="body-s muted">Open the app, then come back here: it will be listed. Or find its file name in Task Manager → Details.</div>'}
+      ${profileError ? `<p class="field-error">${esc(profileError)}</p>` : ''}
+    </section>
+    <section class="card"><div class="title-m">Noise control</div>${keepOr('noise', [['off', 'Off'], ...(c.transparency ? [['transparency', 'Transparency']] : []), ['anc', 'Cancel noise']])}</section>
+    ${c.eq.presets.length ? `<section class="card"><div class="title-m">Equaliser</div><div class="chips">${eqOpts.map(([v, l]) => chip(String(d.eq) === v, l, 'pf-eq', v)).join('')}</div></section>` : ''}
+    ${c.lowLatency || !S.connected ? `<section class="card"><div class="title-m">Low lag mode</div>${keepOr('lowLatency', [['true', 'On'], ['false', 'Off']])}</section>` : ''}
+    ${c.bassSteps ? `<section class="card"><div class="title-m">Ultra Bass</div>${keepOr('bass', [['true', 'On'], ['false', 'Off']])}</section>` : ''}
+    <div class="actions end" style="padding:0 16px">
+      ${d.id ? `<button class="btn text danger-text" data-act="pf-delete">${icon('delete', 18)}Delete</button>` : ''}
+      <span style="flex:1"></span>
+      <button class="btn text" data-act="go:pc">Cancel</button><button class="btn filled" data-act="pf-save">Save</button>
+    </div></div>`;
+}
+
+function editProfile(rule) {
+  profileError = null;
+  const base = { id: null, exe: pc.foreground ?? '' };
+  for (const f of PROFILE_FIELDS) base[f] = 'keep';
+  profileDraft = rule ? { ...rule } : base;
+  if (!rule && pc.rules.some((r) => r.exe.toLowerCase() === profileDraft.exe.toLowerCase())) profileDraft.exe = '';
+  go('profile');
+}
+
+// ---------------------------------------------------------------------------------------------------------------
 // Drawing and actions
 
-const PAGES = { home, sound, controls, find, fit, connection, about };
+const PAGES = { home, sound, controls, find, fit, connection, about, pc: pcPage, profile: profilePage };
 
 // The earbuds send a burst of updates when they connect (battery, noise, EQ, controls…). Redraw at most once a
 // frame, and only when something on screen actually changed, so the page doesn't flicker.
@@ -358,7 +553,7 @@ function render() {
 
 function draw(entering) {
   if (dragging) return;
-  if (page !== 'home' && !S.connected && page !== 'about') page = 'home';
+  if (page !== 'home' && !S.connected && !['about', 'pc', 'profile'].includes(page)) page = 'home';
   if (page === 'controls' && !caps().gestures) page = 'home';
   let html = PAGES[page]();
   if (entering) html = html.replace('class="page', `class="page enter${back ? ' back' : ''}`);
@@ -386,7 +581,7 @@ function scheduleCustom() {
 }
 
 document.addEventListener('click', (e) => {
-  if (e.target === scrim) { editing = null; return renderSheet(); }
+  if (e.target === scrim) { editing = null; dialog = null; return renderSheet(); }
   const el = e.target.closest('[data-act]');
   if (!el || el.disabled) return;
   const [act, arg] = el.dataset.act.split(/:(.*)/s);
@@ -433,12 +628,49 @@ document.addEventListener('click', (e) => {
       const d = S.dual.devices.find((x) => x.mac === arg);
       return d && device.setDualDeviceConnected(arg, !d.isConnected);
     }
+    case 'eq-saved': {
+      const p = pc.library.find((x) => x.id === v);
+      if (p) { customDraft = null; device.applySavedEq(p.id, p.gains); }
+      return undefined;
+    }
+    case 'eq-save': dialog = { kind: 'save' }; return renderSheet();
+    case 'eq-import': dialog = { kind: 'import' }; return renderSheet();
+    case 'eq-share': dialog = { kind: 'share', id: v }; return renderSheet();
+    case 'eq-rename': dialog = { kind: 'rename', id: v }; return renderSheet();
+    case 'eq-delete': pc.deleteEq(v); return render();
+    case 'dlg-close': dialog = null; return renderSheet();
+    case 'dlg-ok': return dialogOk();
+    case 'dlg-copy': navigator.clipboard?.writeText(v).then(() => { dialog = { ...dialog, copied: true }; renderSheet(); }).catch(() => {}); return undefined;
+    case 'dlg-paste': navigator.clipboard?.readText().then((t) => { const i = document.getElementById('dlg-link'); if (i) i.value = t.trim(); }).catch(() => {}); return undefined;
+    case 'sc-toggle': pc.setShortcutsEnabled(!pc.settings.shortcuts.enabled); return render();
+    case 'pf-toggle': pc.setProfilesEnabled(!pc.settings.profiles.enabled); return render();
+    case 'pf-restore': pc.setRestore(!pc.settings.profiles.restore); return render();
+    case 'stereo': pc.setStereoLock(!pc.settings.stereoLock); return render();
+    case 'pf-new': return editProfile(null);
+    case 'pf-edit': return editProfile(pc.rules.find((r) => r.id === arg));
+    case 'pf-app': profileDraft.exe = v; drawn = ''; return render();
+    case 'pf-set': {
+      profileDraft.exe = document.getElementById('pf-exe')?.value ?? profileDraft.exe;
+      profileDraft[arg] = v === 'keep' ? 'keep' : v === 'true' ? true : v === 'false' ? false : v;
+      return render();
+    }
+    case 'pf-eq': {
+      profileDraft.exe = document.getElementById('pf-exe')?.value ?? profileDraft.exe;
+      profileDraft.eq = v === 'keep' || v.startsWith('saved:') ? v : Number(v);
+      return render();
+    }
+    case 'pf-save': {
+      profileDraft.exe = document.getElementById('pf-exe')?.value ?? profileDraft.exe;
+      try { pc.saveRule(profileDraft); profileDraft = null; return go('pc'); } catch (err) { profileError = err.message; drawn = ''; return render(); }
+    }
+    case 'pf-delete': pc.deleteRule(profileDraft.id); profileDraft = null; return go('pc');
     default: return undefined;
   }
 });
 
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') { if (editing) { editing = null; renderSheet(); } else if (page !== 'home') go('home'); }
+  if (e.key === 'Escape') { if (editing || dialog) { editing = null; dialog = null; renderSheet(); } else if (page !== 'home') go(page === 'profile' ? 'pc' : 'home'); }
+  if (e.key === 'Enter' && dialog && e.target.matches('#sheet input')) { e.preventDefault(); dialogOk(); }
   if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[role="radio"].radio')) { e.preventDefault(); e.target.click(); }
 });
 
@@ -462,6 +694,7 @@ document.addEventListener('input', (e) => {
 
 document.addEventListener('change', (e) => {
   const el = e.target;
+  if (el.dataset.pick?.startsWith('sc:')) { pc.setShortcutKey(el.dataset.pick.slice(3), el.value); return; }
   if (!el.dataset.slide) return;
   dragging = false;
   if (el.dataset.slide === 'bass-level') device.setBass({ level: Number(el.value) });
@@ -472,6 +705,7 @@ document.addEventListener('change', (e) => {
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => applyPalette(info.accent));
 
 device.on('change', (state) => { S = state; if (!S.connected) customDraft = null; render(); });
+pc.on('change', () => render());
 
 (async () => {
   applyPalette('#00838f');

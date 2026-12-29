@@ -45,10 +45,26 @@ earbuds' control channel at a time.
 | Low lag mode, in-ear detection | ✓ | ✓ |
 | Dual connection, with your other devices listed (connect / disconnect them) | ✓ | ✓ |
 | Firmware version and serial number | ✓ | ✓ |
+| My EQ: saved custom EQs, shared by QR code or link (Android scans them; Windows reads pasted links) | ✓ | ✓ |
 
 **Android only:** Quick Settings tile (tap to step Off → Transparency → Noise cancelling; shows the battery) and a
 home screen widget with the battery of both earbuds and the case.
-**Windows only:** a tray icon with the battery in its tooltip and noise control in its menu; starts with Windows.
+**Windows only:** a tray icon with the battery in its tooltip and noise control in its menu; starts with Windows. And in
+**This PC**:
+
+- **Keyboard shortcuts** that work in any app: Ctrl + Alt + N cycles noise control, Ctrl + Alt + L turns low lag on
+  or off, Ctrl + Alt + B turns Ultra Bass on or off. Pick other letters, or turn them off; Pixel Ear says when another
+  app already uses one.
+- **App profiles**: noise control, EQ (including your saved ones), low lag and Ultra Bass that switch by themselves
+  while an app is in front (low lag for a game, Ultra Bass for Spotify) and go back when you leave it, unless you
+  changed them yourself meanwhile.
+- **Keep stereo sound**: turns the earbuds' headset mode (Hands-Free) off on this PC, so an app opening the
+  microphone can't drop music to call quality. The earbuds' microphone doesn't work on the PC while it's on.
+- **Instant reconnect**: the earbuds reconnect about a second after Windows connects them, and straight away after the
+  PC wakes from sleep.
+
+The shortcuts, app profiles, stereo lock and reconnect after sleep follow
+[Nothing X for Windows](https://github.com/itsraatul/nothing-x-windows) by Raatul (MIT).
 
 Features that need a Nothing phone (Essential Space, the news reader, recording) are shown only as labels if the
 earbuds already have them set. To look around without earbuds: About → Demo (Android), or open

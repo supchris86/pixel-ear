@@ -4,13 +4,16 @@
 // away. The earbud logic and the UI live in the web view (../web); this shell provides the window, the tray, start
 // with Windows and the Bluetooth RFCOMM channel (bridge/winsock.rs).
 //
-// Built from Nothing X for Mac and Windows by Yash Raut (MIT, github.com/yashraut362/nothing-x-mac).
+// Built from Nothing X for Mac and Windows by Yash Raut (MIT, github.com/yashraut362/nothing-x-mac); the
+// shortcuts, per-app profiles and stereo lock follow Nothing X for Windows by Raatul (MIT,
+// github.com/itsraatul/nothing-x-windows).
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod bridge;
 mod commands;
 mod login_item;
+mod pc;
 mod platform;
 mod tray;
 mod window;
@@ -25,6 +28,8 @@ fn main() {
 
     let app = builder
         .plugin(tauri_plugin_opener::init())
+        // Keyboard shortcuts that work in any app (Settings → Keyboard shortcuts); the page registers them.
+        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
             commands::init,
             commands::set_tooltip,
@@ -32,6 +37,8 @@ fn main() {
             commands::quit,
             commands::bridge_connection,
             commands::bridge_write,
+            pc::set_stereo_lock,
+            pc::bridge_wake,
         ])
         .on_menu_event(|app, event| tray::handle_menu_event(app, event.id().as_ref()))
         .on_window_event(|window, event| {
@@ -47,6 +54,7 @@ fn main() {
             let handle = app.handle().clone();
             login_item::enable_on_first_run(&handle);
             app.manage(bridge::Bridge::start(&handle));
+            pc::start(&handle);
             tray::create(&handle)?;
             // Started with Windows: stay in the tray. Opened by the user: show the window.
             if !std::env::args().any(|a| a == "--startup") {

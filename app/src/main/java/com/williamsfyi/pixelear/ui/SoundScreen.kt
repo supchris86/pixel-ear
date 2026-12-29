@@ -66,6 +66,7 @@ fun SoundScreen(s: EarState, onBack: () -> Unit) {
             }
         }
         if (m?.customEq == true) item { CustomEqCard(s) }
+        if (m?.customEq == true) item { MyEqCard(s, s.customEq ?: CustomEq()) }
         if (m?.ultraBass == true || m?.spatialAudio == true) item {
             Group {
                 if (m.ultraBass) {

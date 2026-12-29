@@ -158,3 +158,17 @@ button.row:hover, .row.click:hover { background: color-mix(in srgb, var(--on-sur
 @keyframes fade { from { opacity: 0; } }
 
 :focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+
+/* ---- My EQ, This PC (0.2) ---- */
+.actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.actions.end { justify-content: flex-end; margin-top: 16px; }
+.card .actions .icon-btn { margin-left: 0; width: 40px; height: 40px; }
+.field { width: 100%; height: 56px; border-radius: 4px; border: 1px solid var(--outline); background: transparent; color: var(--on-surface); font: inherit; font-size: 16px; padding: 0 16px; outline: none; transition: border-color 150ms, box-shadow 150ms; }
+.field:focus { border-color: var(--primary); box-shadow: inset 0 0 0 1px var(--primary); }
+#sheet .field { margin-top: 12px; }
+.field-error { color: var(--error); font-size: 13px; margin: 6px 4px 0; }
+.link-box { font: 13px/1.4 ui-monospace, Consolas, monospace; background: var(--surface-container); color: var(--on-surface-variant); border-radius: 12px; padding: 10px 12px; word-break: break-all; margin-top: 8px; user-select: all; }
+svg.qr { border-radius: 16px; background: #fff; padding: 6px; box-shadow: 0 1px 3px rgb(0 0 0 / .2); }
+.keypick { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--on-surface-variant); white-space: nowrap; }
+.keypick select { height: 36px; min-width: 56px; border-radius: 10px; border: 1px solid var(--outline); background: var(--surface-high); color: var(--on-surface); font: inherit; font-size: 14px; padding: 0 8px; cursor: pointer; }
+.btn.danger-text { color: var(--error); }
