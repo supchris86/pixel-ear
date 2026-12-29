@@ -44,6 +44,7 @@ dependencies {
     implementation(libs.coroutines.android)
     implementation(libs.zxing.core)      // My EQ: QR codes for sharing a custom EQ
     implementation(libs.code.scanner)    // My EQ: scanning one (Google's scanner; no camera permission needed)
+    implementation(libs.fragment)        // the scanner brings an old Fragment; the permission request needs 1.3+
 
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
